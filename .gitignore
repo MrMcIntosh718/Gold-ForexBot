@@ -1,0 +1,27 @@
+# Local credentials
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.*
+secrets.*
+.aws/
+
+# Local trading data and runtime output
+data/
+trade_journal.jsonl
+*.log
+*.pid
+
+# Python and tooling
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.codegraph/
+
+# Existing nested checkout
+/Gold ForexBot/

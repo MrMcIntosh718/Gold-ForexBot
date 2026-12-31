@@ -1,0 +1,134 @@
+import pandas as pd
+import numpy as np
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import accuracy_score
+
+def stock_strategy_1(data):
+    """
+    Strategy 1: Select stocks with a consistently high return on investment (ROI) over the past 3 years.
+    """
+    # Calculate the ROI for each stock
+    data['ROI'] = (data['close'] - data['open']) / data['open']
+    
+    # Select stocks with an average ROI over the past 3 years greater than 0.45
+    data = data[data.groupby('symbol')['ROI'].mean() > 0.45]
+    
+    # Reset the index and return the filtered data
+    return data.reset_index(drop=True)
+
+def stock_strategy_2(data):
+    """
+    Strategy 2: Select stocks with a low volatility over the past 3 years.
+    """
+    # Calculate the daily returns for each stock
+    data['returns'] = data['close'].pct_change()
+    
+    # Select stocks with a standard deviation of daily returns less than 0.45
+    data = data[data.groupby('symbol')['returns'].std() < 0.45]
+    
+    # Reset the index and return the filtered data
+    return data.reset_index(drop=True)
+
+def stock_strategy_3(data):
+    """
+    Strategy 3: Select stocks with a high market capitalization and a high trading volume.
+    """
+    # Select stocks with a market capitalization greater than $10 billion
+    data = data[data['market_cap'] > 10000000000]
+    
+    # Select stocks with a daily trading volume greater than 10 million
+    data = data[data['volume'] > 10000000]
+    
+    # Reset the index and return the filtered data
+    return data.reset_index(drop=True)
+
+def stock_strategy_4(data):
+    """
+    Strategy 4: Select stocks with a low Price-to-Earnings (P/E) ratio.
+    """
+    # Select stocks with a P/E ratio less than 15
+    data = data[data['PE_ratio'] < 15]
+    
+    # Reset the index and return the filtered data
+    return data.reset_index(drop=True)
+
+def stock_strategy_5(data):
+    """
+    Strategy 5: Select stocks with a low Debt-to-Equity (D/E) ratio.
+    """
+    # Select stocks with a D/E ratio less than 0.5
+    data = data[data['debt_to_equity_ratio'] < 0.5]
+    
+    # Reset the index and return the filtered data
+    return data.reset_index(drop=True)
+
+def train_stock_classifier(data):
+    """
+    Train a random forest classifier to predict whether a stock is a good investment or not.
+    """
+    # Create a target variable indicating whether a stock is a good investment (1) or not (0)
+    data['target'] = np.where(data['ROI'] > 0.45, 1, 0)
+    
+    # Split the
+    X_train, X_test, y_train, y_test = train_test_split(data.drop(['symbol', 'date', 'target', 'ROI'], axis=1), data['target'], test_size=0.2, random_state=42)
+    
+    # Train a random forest classifier
+    clf = RandomForestClassifier(n_estimators=100, max_depth=5, random_state=42)
+    clf.fit(X_train, y_train)
+    
+    # Make predictions on the test set
+    y_pred = clf.predict(X_test)
+    
+    # Calculate the accuracy of the classifier
+    accuracy = accuracy_score(y_test, y_pred)
+    
+    # Print the accuracy of the classifier
+    print('Accuracy:', accuracy)
+    
+    # Return the classifier
+    return clf
+
+def predict_stock_investment(clf, data):
+    """
+    Predict whether a stock is a good investment or not.
+    """
+    # Make predictions on the data
+    y_pred = clf.predict(data.drop(['symbol', 'date', 'target', 'ROI'], axis=1))
+    
+    # Return the predictions
+    return y_pred
+
+def main():
+    # Load the stock data
+    data = pd.read_csv('data/stock_data.csv')
+    
+    # Filter the data using strategy 1
+    data = stock_strategy_1(data)
+    
+    # Filter the data using strategy 2
+    data = stock_strategy_2(data)
+    
+    # Filter the data using strategy 3
+    data = stock_strategy_3(data)
+    
+    # Filter the data using strategy 4
+    data = stock_strategy_4(data)
+    
+    # Filter the data using strategy 5
+    data = stock_strategy_5(data)
+    
+    # Train a stock classifier
+    clf = train_stock_classifier(data)
+    
+    # Load the new stock data
+    new_data = pd.read_csv('data/new_stock_data.csv')
+    
+    # Predict whether the new stocks are good investments or not
+    predictions = predict_stock_investment(clf, new_data)
+    
+    # Print the predictions
+    print(predictions)
+
+if __name__ == '__main__':
+    main()

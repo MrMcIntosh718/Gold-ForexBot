@@ -1,0 +1,117 @@
+*This script provides implementations of several technical analysis indicators: moving average, Ichimoku Kinko Hyo, Bollinger Bands, MACD, Fibonacci retracements, and Stochastic Oscillator. The script takes a data DataFrame as input, which should have columns for 'high', 'low', 'close', and 'open' prices. The different functions return DataFrames with the calculated values for each indicator. For instance, the bollinger_bands function returns a DataFrame with columns for 'rolling_mean', 'upper_band', and 'lower_band'.
+
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+import matplotlib.ticker as mticker
+from mpl_finance import candlestick_ohlc
+
+
+def moving_average(data, window):
+    return data.rolling(window).mean()
+
+
+def ichimoku_kinko_hyo(data, tenkan_sen=9, kijun_sen=26, senkou_span_b=52):
+    # Calculate Tenkan-sen (Conversion Line): (9-period high + 9-period low)/2))
+    tenkan_sen = ((data['high'].rolling(tenkan_sen).max() + data['low'].rolling(tenkan_sen).min()) / 2)
+    # Calculate Kijun-sen (Base Line): (26-period high + 26-period low)/2))
+    kijun_sen = ((data['high'].rolling(kijun_sen).max() + data['low'].rolling(kijun_sen).min()) / 2)
+    # Calculate Senkou Span A (Leading Span A): (Conversion Line + Base Line)/2))
+    senkou_span_a = ((tenkan_sen + kijun_sen) / 2).shift(senkou_span_b)
+    # Calculate Senkou Span B (Leading Span B): (52-period high + 52-period low)/2))
+    senkou_span_b = ((data['high'].rolling(senkou_span_b).max() + data['low'].rolling(senkou_span_b).min()) / 2).shift(senkou_span_b)
+    # Calculate The most current closing price plotted 22 time periods behind (optional)
+    chikou_span = data['close'].shift(-22)
+    # Set .fillna(0) to remove NaN values
+    data = pd.DataFrame({'tenkan_sen': tenkan_sen, 'kijun_sen': kijun_sen, 'senkou_span_a': senkou_span_a, 'senkou_span_b': senkou_span_b, 'chikou_span': chikou_span})
+    return data
+
+
+def bollinger_bands(data, window=20, std=2):
+    # Calculate rolling mean
+    rolling_mean = data['close'].rolling(window).mean()
+    # Calculate rolling standard deviation
+    rolling_std = data['close'].rolling(window).std()
+    # Calculate upper and lowers bands
+    upper_band = rolling_mean + (rolling_std * std)
+    lower_band = rolling_mean - (rolling_std * std)
+    # Set .fillna(0) to remove NaN values
+    data = pd.DataFrame({'rolling_mean': rolling_mean, 'upper_band': upper_band, 'lower_band': lower_band})
+    return data
+
+
+def macd(data, fast_window=12, slow_window=26, signal_window=9):
+    # Calculate the Exponential Moving Average (EMA)
+    ema_fast = data['close'].ewm(span=fast_window, adjust=False).mean()
+    ema_slow = data['close'].ewm(span=slow_window, adjust=False).mean()
+    # Calculate the MACD line
+    macd = ema_fast - ema_slow
+    # Calculate the signal line
+    signal = macd.ewm(span=signal_window, adjust=False).mean()
+    # Calculate the MACD histogram
+    histogram = macd - signal
+    # Set .fillna(0) to remove NaN values
+    data = pd.DataFrame({'macd': macd, 'signal': signal, 'histogram': histogram})
+    return data
+
+
+def fibonacci_retracements(data, high, low):
+    # Calculate the Fibonacci retracements
+    fibonacci_retracements = pd.DataFrame({'0%': low, '23.6%': (high - low) * 0.236 + low, '38.2%': (high - low) * 0.382 + low, '50%': (high - low) * 0.5 + low, '61.8%': (high - low) * 0.618 + low, '100%': high})
+    return fibonacci_retracements
+
+
+def stochastic_oscillator(data, window=14):
+    # Calculate the Stochastic Oscillator
+    stochastic_oscillator = ((data['close'] - data['low'].rolling(window).min()) / (data['high'].rolling(window).max() - data['low'].rolling(window).min())) * 100
+    # Set .fillna(0) to remove NaN values
+    data = pd.DataFrame({'stochastic_oscillator': stochastic_oscillator})
+    return data
+
+
+def candlestick_patterns(data):
+    # Not implemented yet
+    pass
+
+
+def manage_risk(data):
+    # Not implemented yet
+    pass
+
+
+def trade_forex(data, position, stop_loss, take_profit):
+    print('Position:', position, 'Stop Loss:', stop_loss, 'Take Profit:', take_profit)
+
+
+class ForexTrader:
+    def __init__(self, data):
+        self.data = data
+
+    def ichimoku_kinko_hyo(self, tenkan_sen=9, kijun_sen=26, senkou_span_b=52):
+        # Calculate Tenkan-sen (Conversion Line): (9-period high + 9-period low)/2))
+        tenkan_sen = ((self.data['high'].rolling(tenkan_sen).max() + self.data['low'].rolling(tenkan_sen).min()) / 2)
+        # Calculate Kijun-sen (Base Line): (26-period high + 26-period low)/2))
+        kijun_sen = ((self.data['high'].rolling(kijun_sen).max() + self.data['low'].rolling(kijun_sen).min()) / 2)
+        # Calculate Senkou Span A (Leading Span A): (Conversion Line + Base Line)/2))
+        senkou_span_a = ((tenkan_sen + kijun_sen) / 2).shift(senkou_span_b)
+        # Calculate Senkou Span B (Leading Span B): (52-period high + 52-period low)/2))
+        senkou_span_b = ((self.data['high'].rolling(senkou_span_b).max() + self.data['low'].rolling(senkou_span_b).min()) / 2).shift(senkou_span_b)
+        # Calculate The most current closing price plotted 22 time periods behind (optional)
+        chikou_span = self.data['close'].shift(-22)
+        # Set .fillna(0) to remove NaN values
+        self.data = pd.DataFrame({'tenkan_sen': tenkan_sen, 'kijun_sen': kijun_sen, 'senkou_span_a': senkou_span_a, 'senkou_span_b': senkou_span_b, 'chikou_span': chikou_span})
+        return self.data
+
+    def bollinger_bands(self, window=20, std=2):
+        # Calculate rolling mean
+        rolling_mean = self.data['close'].rolling(window).mean()
+        # Calculate rolling standard deviation
+        rolling_std = self.data['close'].rolling(window).std()
+        # Calculate upper and lowers bands
+        upper_band = rolling_mean + (rolling_std * std)
+        lower_band = rolling_mean - (rolling_std * std)
+        # Set .fillna(0) to remove NaN values
+        self.data = pd.DataFrame({'rolling_mean': rolling_mean, 'upper_band': upper_band, 'lower_band': lower_band})
+        return self.data

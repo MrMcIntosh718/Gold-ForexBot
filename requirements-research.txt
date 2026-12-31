@@ -1,0 +1,10 @@
+# Verified Windows Python 3.11 offline research and test dependencies
+numpy==1.23.5
+polars==1.44.2
+polars-runtime-32==1.44.2
+tzdata==2022.7
+pytest==8.2.2
+colorama==0.4.6
+iniconfig==2.0.0
+packaging==23.2
+pluggy==1.5.0

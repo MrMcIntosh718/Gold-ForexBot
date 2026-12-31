@@ -1,0 +1,43 @@
+import tensorflow as tf
+
+# Create a GPU configuration that prioritizes shared memory
+shared_memory_config = tf.ConfigProto()
+shared_memory_config.gpu_options.allow_growth = True
+shared_memory_config.gpu_options.per_process_gpu_memory_fraction = 0.4
+
+# Create a GPU configuration that prioritizes dedicated memory
+dedicated_memory_config = tf.ConfigProto()
+dedicated_memory_config.gpu_options.allow_growth = True
+dedicated_memory_config.gpu_options.per_process_gpu_memory_fraction = 0.6
+
+# Use shared GPU memory first
+with tf.Session(config=shared_memory_config) as sess:
+    # Perform computations that require shared GPU memory
+
+# Use dedicated GPU memory second
+with tf.Session(config=dedicated_memory_config) as sess:
+    # Perform computations that require dedicated GPU memory
+
+
+
+
+This code sets up two TensorFlow GPU configurations that prioritize either shared memory or dedicated memory. These configurations are useful when running computationally intensive TensorFlow operations on a GPU, as they allow the user to control the amount of GPU memory that is reserved for TensorFlow, and the priority given to shared or dedicated memory.
+
+For example, some computations may require more shared memory, while others may require more dedicated memory. By specifying different GPU configurations, the user can ensure that the computations are run efficiently and with the optimal amount of GPU memory.
+
+The allow_growth option is particularly useful for conserving GPU memory and avoiding waste, as it allows TensorFlow to allocate only the necessary amount of memory.
+
+In summary, the purpose of this code is to optimize the use of GPU memory when running TensorFlow computations on a GPU, by providing control over the GPU memory allocation.
+
+
+
+This code sets up two TensorFlow ConfigProto objects that configure the GPU memory allocation for a TensorFlow session.
+
+The shared_memory_config sets a GPU configuration that prioritizes shared memory, with the following options:
+
+    allow_growth is set to True, which means that TensorFlow will dynamically allocate GPU memory as needed, instead of pre-allocating a large amount of memory.
+    per_process_gpu_memory_fraction is set to 0.4, meaning that 40% of the GPU memory is reserved for TensorFlow.
+
+The dedicated_memory_config sets a GPU configuration that prioritizes dedicated memory, with the same allow_growth setting as the shared memory config and per_process_gpu_memory_fraction set to 0.6, meaning that 60% of the GPU memory is reserved for TensorFlow.
+
+Finally, two with statements are used to create TensorFlow sessions, each with one of the GPU configurations. The computations that require shared GPU memory are performed in the first session, and the computations that require dedicated GPU memory are performed in the second session.

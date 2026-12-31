@@ -1,0 +1,100 @@
+*This is a script in Python that contains several functions for performing various actions in forex trading.
+
+    get_price function retrieves the current price of a currency pair from an API.
+
+    get_candlestick function retrieves the candlestick data of a currency pair from an API.
+
+    trade_forex function executes a trade on a forex market by checking the current price of a currency pair and placing a sell or buy order based on certain conditions.
+
+    moving_average_crossover function calculates the moving average crossover for a currency pair and returns whether the position is long or short.
+
+    manage_risk function calculates the stop loss and take profit levels for a trade based on the ATR (average true range) of the currency pair.
+
+
+
+
+
+import requests
+import time
+
+def get_price(currency_pair):
+    """Get the current price of a currency pair from an API"""
+    url = f"https://api.exchange.com/ticker/{currency_pair}"
+    response = requests.get(url)
+    return response.json()["last_price"]
+
+def trade_forex(currency_pair, position, stop_loss, take_profit):
+    """Execute a trade on a forex market"""
+    current_price = get_price(currency_pair)
+    if position == "long" and current_price >= take_profit:
+        print(f"Taking profit on long position at {current_price}")
+        # Place an order to sell the currency pair
+    elif position == "short" and current_price <= stop_loss:
+        print(f"Stopping loss on short position at {current_price}")
+        # Place an order to buy the currency pair
+    else:
+        print(f"No trade executed. Current price: {current_price}")
+
+if __name__ == "__main__":
+    while True:
+        trade_forex("EUR/USD", "long", 1.20, 1.30)
+        time.sleep(60)
+
+
+import requests
+import time
+import pandas as pd
+import numpy as np
+
+def get_price(currency_pair):
+    """Get the current price of a currency pair from an API"""
+    url = f"https://api.exchange.com/ticker/{currency_pair}"
+    response = requests.get(url)
+    return response.json()["last_price"]
+
+def get_candlestick(currency_pair, interval):
+    """Get candlestick data for a currency pair from an API"""
+    url = f"https://api.exchange.com/candlestick/{currency_pair}/{interval}"
+    response = requests.get(url)
+    return response.json()["candlesticks"]
+
+def trade_forex(currency_pair, position, stop_loss, take_profit):
+    """Execute a trade on a forex market"""
+    current_price = get_price(currency_pair)
+    if position == "long" and current_price >= take_profit:
+        print(f"Taking profit on long position in {currency_pair} at {current_price}")
+        # Place an order to sell the currency pair
+    elif position == "short" and current_price <= stop_loss:
+        print(f"Stopping loss on short position in {currency_pair} at {current_price}")
+        # Place an order to buy the currency pair
+    else:
+        print(f"No trade executed in {currency_pair}. Current price: {current_price}")
+
+def moving_average_crossover(candlesticks, fast_window, slow_window):
+    """Calculate the moving average crossover for a currency pair"""
+    df = pd.DataFrame(candlesticks)
+    df["close_time"] = pd.to_datetime(df["close_time"], unit="s")
+    df.set_index("close_time", inplace=True)
+    df["close"] = df["close"].astype(float)
+    fast_ma = df["close"].rolling(window=fast_window).mean()
+    slow_ma = df["close"].rolling(window=slow_window).mean()
+    position = None
+    if fast_ma.iloc[-1] > slow_ma.iloc[-1]:
+        position = "long"
+    elif fast_ma.iloc[-1] < slow_ma.iloc[-1]:
+        position = "short"
+    return position
+
+def manage_risk(candlesticks, risk_percent):
+    """Calculate the stop loss and take profit levels for a trade"""
+    df = pd.DataFrame(candlesticks)
+    df["close_time"] = pd.to_datetime(df["close_time"], unit="s")
+    df.set_index("close_time", inplace=True)
+    df["close"] = df["close"].astype(float)
+    atr = df["close"].rolling(window=14).apply(lambda x: np.average(np.abs(x - x.mean())))
+    stop_loss = df["close"].iloc[-1] - atr.iloc[-1] * risk_percent
+    take_profit = df["close"].iloc[-1] + atr.iloc[-1] * risk_percent
+    return stop_loss, take_profit
+
+
+

@@ -1,0 +1,343 @@
+This script retrieves stock data for a specified symbol (e.g., 'AAPL') and a specified date range (start_date, end_date) using the pandas_datareader library. It then performs a set of technical analysis calculations on the stock data, such as calculating rolling mean and standard deviation, Bollinger Bands, MACD (Moving Average Convergence Divergence) and signal line, and Ichimoku Kinko Hyo. Finally, it plots the results of each analysis and defines a function get_position() that takes a strategy as an argument and returns a position (1 = long, -1 = short) based on the strategy. The strategies currently implemented include 'mavg' (a simple moving average crossover strategy) and 'bollinger' (a Bollinger Bands strategy).
+
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+import datetime as dt
+import pandas_datareader.data as web
+from pandas import Series, DataFrame
+
+
+
+def get_data(symbol, start_date, end_date):
+    df = web.DataReader(symbol, 'yahoo', start_date, end_date)
+    df.reset_index(inplace=True)
+    df.set_index("Date", inplace=True)
+    return df
+
+
+def plot_data(df, title="Stock prices"):
+    ax = df.plot(title=title, fontsize=12)
+    ax.set_xlabel("Date")
+    ax.set_ylabel("Price")
+    plt.show()
+
+
+def get_rolling_mean(values, window):
+    return pd.rolling_mean(values, window=window)
+
+
+def get_rolling_std(values, window):
+    return pd.rolling_std(values, window=window)
+
+
+def get_bollinger_bands(rm, rstd):
+    upper_band = rm + 2 * rstd
+    lower_band = rm - 2 * rstd
+    return upper_band, lower_band
+
+
+def get_macd(values):
+    ema_12 = pd.ewma(values, span=12)
+    ema_26 = pd.ewma(values, span=26)
+    macd = ema_12 - ema_26
+    return macd
+
+
+def get_macd_signal(macd):
+    return pd.ewma(macd, span=9)
+
+
+def get_macd_hist(macd, macd_signal):
+    return macd - macd_signal
+
+
+def get_ichimoku_data(df):
+    tenkan_sen = (df['High'] + df['Low']) / 2
+    tenkan_sen = tenkan_sen.rolling(window=9).mean()
+    kijun_sen = (df['High'] + df['Low']) / 2
+    kijun_sen = kijun_sen.rolling(window=26).mean()
+    senkou_span_a = ((tenkan_sen + kijun_sen) / 2).shift(26)
+    senkou_span_b = ((df['High'].rolling(window=52).max() + df['Low'].rolling(window=52).min()) / 2).shift(26)
+    chikou_span = df['Close'].shift(-26)
+    return tenkan_sen, kijun_sen, senkou_span_a, senkou_span_b, chikou_span
+
+
+def plot_bollinger_bands(df, rm, upper_band, lower_band):
+    ax = df['Close'].plot(title="Bollinger Bands", label='SPY')
+    rm.plot(label='Rolling mean', ax=ax)
+    upper_band.plot(label='upper band', ax=ax)
+    lower_band.plot(label='lower band', ax=ax)
+    ax.set_xlabel("Date")
+    ax.set_ylabel("Price")
+    ax.legend(loc='upper left')
+    plt.show()
+
+
+def plot_macd(df, macd, macd_signal, macd_hist):
+    ax = df['Close'].plot(title="MACD", label='SPY')
+    macd.plot(label='MACD', ax=ax)
+    macd_signal.plot(label='Signal Line', ax=ax)
+    macd_hist.plot(label='Histogram', ax=ax)
+    ax.set_xlabel("Date")
+    ax.set_ylabel("Price")
+    ax.legend(loc='upper left')
+    plt.show()
+
+
+def plot_ichimoku(df, tenkan_sen, kijun_sen, senkou_span_a, senkou_span_b, chikou_span):
+    ax = df['Close'].plot(title="Ichimoku Kinko Hyo", label='SPY')
+    tenkan_sen.plot(label='Tenkan Sen', ax=ax)
+    kijun_sen.plot(label='Kijun Sen', ax=ax)
+    senkou_span_a.plot(label='Senkou Span A', ax=ax)
+    senkou_span_b.plot(label='Senkou Span B', ax=ax)
+    chikou_span.plot(label='Chikou Span', ax=ax)
+    ax.set_xlabel("Date")
+    ax.set_ylabel("Price")
+    ax.legend(loc='upper left')
+    plt.show()
+
+
+def get_position(df, strategy):
+    if strategy == 'mavg':
+        rm = get_rolling_mean(df['Close'], window=20)
+        rm_prev = get_rolling_mean(df['Close'].shift(1), window=20)
+        if df['Close'].iloc[-1] > rm.iloc[-1] and df['Close'].iloc[-1] < rm_prev.iloc[-1]:
+            position = 'buy'
+        elif df['Close'].iloc[-1] < rm.iloc[-1] and df['Close'].iloc[-1] > rm_prev.iloc[-1]:
+            position = 'sell'
+        else:
+            position = 'hold'
+    elif strategy == 'ichimoku':
+        tenkan_sen, kijun_sen, senkou_span_a, senkou_span_b, chikou_span = get_ichimoku_data(df)
+        if df['Close'].iloc[-1] > senkou_span_a.iloc[-1] and df['Close'].iloc[-1] > senkou_span_b.iloc[-1]:
+            position = 'buy'
+        elif df['Close'].iloc[-1] < senkou_span_a.iloc[-1] and df['Close'].iloc[-1] < senkou_span_b.iloc[-1]:
+            position = 'sell'
+        else:
+            position = 'hold'
+    elif strategy == 'bollinger':
+        rm = get_rolling_mean(df['Close'], window=20)
+        rstd = get_rolling_std(df['Close'], window=20)
+        upper_band, lower_band = get_bollinger_bands(rm, rstd)
+        if df['Close'].iloc[-1] > upper_band.iloc[-1]:
+            position = 'sell'
+        elif df['Close'].iloc[-1] < lower_band.iloc[-1]:
+            position = 'buy'
+        else:
+            position = 'hold'
+    elif strategy == 'macd':
+        macd = get_macd(df['Close'])
+        macd_signal = get_macd_signal(macd)
+        macd_hist = get_macd_hist(macd, macd_signal)
+        if macd_hist.iloc[-1] > 0:
+            position = 'buy'
+        elif macd_hist.iloc[-1] < 0:
+            position = 'sell'
+        else:
+            position = 'hold'
+    return position
+
+
+def trade_forex(price_data, strategy):
+    position = get_position(price_data, strategy)
+    return position
+
+
+if __name__ == "__main__":
+    start_date = '2010-01-01'
+    end_date = '2016-12-31'
+    symbol = 'AAPL'
+    df = get_data(symbol, start_date, end_date)
+    plot_data(df)
+    rm = get_rolling_mean(df['Close'], window=20)
+    rstd = get_rolling_std(df['Close'], window=20)
+    upper_band, lower_band = get_bollinger_bands(rm, rstd)
+    plot_bollinger_bands(df, rm, upper_band, lower_band)
+    macd = get_macd(df['Close'])
+    macd_signal = get_macd_signal(macd)
+    macd_hist = get_macd_hist(macd, macd_signal)
+    plot_macd(df, macd, macd_signal, macd_hist)
+    tenkan_sen, kijun_sen, senkou_span_a, senkou_span_b, chikou_span = get_ichimoku_data(df)
+    plot_ichimoku(df, tenkan_sen, kijun_sen, senkou_span_a, senkou_span_b, chikou_span)
+    position = trade_forex(df, 'mavg')
+    print("Position:", position)
+    position = trade_forex(df, 'ichimoku')
+    print("Position:", position)
+    position = trade_forex(df, 'bollinger')
+    print("Position:", position)
+    position = trade_forex(df, 'macd')
+    print("Position:", position)
+    
+rewrite above code in a more effiecent manner
+
+    import pandas as pd
+    import numpy as np
+    import matplotlib.pyplot as plt
+    import seaborn as sns
+    import datetime as dt
+    import pandas_datareader.data as web
+    from pandas import Series, DataFrame
+
+
+    def get_data(symbol, start_date, end_date):
+        df = web.DataReader(symbol, 'yahoo', start_date, end_date)
+        df.reset_index(inplace=True)
+        df.set_index("Date", inplace=True)
+        return df
+
+
+    def plot_data(df, title="Stock prices"):
+        ax = df.plot(title=title, fontsize=12)
+        ax.set_xlabel("Date")
+        ax.set_ylabel("Price")
+        plt.show()
+
+
+    def get_rolling_mean(values, window):
+        return pd.rolling_mean(values, window=window)
+
+
+    def get_rolling_std(values, window):
+        return pd.rolling_std(values, window=window)
+
+
+    def get_bollinger_bands(rm, rstd):
+        upper_band = rm + 2 * rstd
+        lower_band = rm - 2 * rstd
+        return upper_band, lower_band
+
+
+    def get_macd(values):
+        ema_12 = pd.ewma(values, span=12)
+        ema_26 = pd.ewma(values, span=26)
+        macd = ema_12 - ema_26
+        return macd
+
+
+    def get_macd_signal(macd):
+        return pd.ewma(macd, span=9)
+
+
+    def get_macd_hist(macd, macd_signal):
+        return macd - macd_signal
+
+
+    def get_ichimoku_data(df):
+        tenkan_sen = (df['High'] + df['Low']) / 2
+        tenkan_sen = tenkan_sen.rolling(window=9).mean()
+        kijun_sen = (df['High'] + df['Low']) / 2
+        kijun_sen = kijun_sen.rolling(window=26).mean()
+        senkou_span_a = ((tenkan_sen + kijun_sen) / 2).shift(26)
+        senkou_span_b = ((df['High'].rolling(window=52).max() + df['Low'].rolling(window=52).min()) / 2).shift(26)
+        chikou_span = df['Close'].shift(-26)
+        return tenkan_sen, kijun_sen, senkou_span_a, senkou_span_b, chikou_span
+
+
+    def plot_bollinger_bands(df, rm, upper_band, lower_band):
+        ax = df['Close'].plot(title="Bollinger Bands", label='SPY')
+        rm.plot(label='Rolling mean', ax=ax)
+        upper_band.plot(label='upper band', ax=ax)
+        lower_band.plot(label='lower band', ax=ax)
+        ax.set_xlabel("Date")
+        ax.set_ylabel("Price")
+        ax.legend(loc='upper left')
+        plt.show()
+
+
+    def plot_macd(df, macd, macd_signal, macd_hist):
+        ax = df['Close'].plot(title="MACD", label='SPY')
+        macd.plot(label='MACD', ax=ax)
+        macd_signal.plot(label='Signal Line', ax=ax)
+        macd_hist.plot(label='Histogram', ax=ax)
+        ax.set_xlabel("Date")
+        ax.set_ylabel("Price")
+        ax.legend(loc='upper left')
+        plt.show()
+
+
+    def plot_ichimoku(df, tenkan_sen, kijun_sen, senkou_span_a, senkou_span_b, chikou_span):
+        ax = df['Close'].plot(title="Ichimoku Kinko Hyo", label='SPY')
+        tenkan_sen.plot(label='Tenkan Sen', ax=ax)
+        kijun_sen.plot(label='Kijun Sen', ax=ax)
+        senkou_span_a.plot(label='Senkou Span A', ax=ax)
+        senkou_span_b.plot(label='Senkou Span B', ax=ax)
+        chikou_span.plot(label='Chikou Span', ax=ax)
+        ax.set_xlabel("Date")
+        ax.set_ylabel("Price")
+        ax.legend(loc='upper left')
+        plt.show()
+
+
+    def get_position(df, strategy):
+        if strategy == 'mavg':
+            rm = get_rolling_mean(df['Close'], window=20)
+            rm_prev = get_rolling_mean(df['Close'].shift(1), window=20)
+            if df['Close'].iloc[-1] > rm.iloc[-1] and df['Close'].iloc[-1] < rm_prev.iloc[-1]:
+                position = 'buy'
+            elif df['Close'].iloc[-1] < rm.iloc[-1] and df['Close'].iloc[-1] > rm_prev.iloc[-1]:
+                position = 'sell'
+            else:
+                position = 'hold'
+        elif strategy == 'ichimoku':
+            tenkan_sen, kijun_sen, senkou_span_a, senkou_span_b, chikou_span = get_ichimoku_data(df)
+            if df['Close'].iloc[-1] > senkou_span_a.iloc[-1] and df['Close'].iloc[-1] > senkou_span_b.iloc[-1]:
+                position = 'buy'
+            elif df['Close'].iloc[-1] < senkou_span_a.iloc[-1] and df['Close'].iloc[-1] < senkou_span_b.iloc[-1]:
+                position = 'sell'
+            else:
+                position = 'hold'
+        elif strategy == 'bollinger':
+            rm = get_rolling_mean(df['Close'], window=20)
+            rstd = get_rolling_std(df['Close'], window=20)
+            upper_band, lower_band = get_bollinger_bands(rm, rstd)
+            if df['Close'].iloc[-1] > upper_band.iloc[-1]:
+                position = 'sell'
+            elif df['Close'].iloc[-1] < lower_band.iloc[-1]:
+                position = 'buy'
+            else:
+                position = 'hold'
+        elif strategy == 'macd':
+            macd = get_macd(df['Close'])
+            macd_signal = get_macd_signal(macd)
+            macd_hist = get_macd_hist(macd, macd_signal)
+            if macd_hist.iloc[-1] > 0:
+                position = 'buy'
+            elif macd_hist.iloc[-1] < 0:
+                position = 'sell'
+            else:
+                position = 'hold'
+        return position
+
+
+    def trade_forex(price_data, strategy):
+        position = get_position(price_data, strategy)
+        return position
+
+
+    if __name__ == "__main__":
+        start_date = '2010-01-01'
+        end_date = '2016-12-31'
+        symbol = 'AAPL'
+        df = get_data(symbol, start_date, end_date)
+        plot_data(df)
+        rm = get_rolling_mean(df['Close'], window=20)
+        rstd = get_rolling_std(df['Close'], window=20)
+        upper_band, lower_band = get_bollinger_bands(rm, rstd)
+        plot_bollinger_bands(df, rm, upper_band, lower_band)
+        macd = get_macd(df['Close'])
+        macd_signal = get_macd_signal(macd)
+        macd_hist = get_macd_hist(macd, macd_signal)
+        plot_macd(df, macd, macd_signal, macd_hist)
+        tenkan_sen, kijun_sen, senkou_span_a, senkou_span_b, chikou_span = get_ichimoku_data(df)
+        plot_ichimoku(df, tenkan_sen, kijun_sen, senkou_span_a, senkou_span_b, chikou_span)
+        position = trade_forex(df, 'mavg')
+        print("Position:", position)
+        position = trade_forex(df, 'ichimoku')
+        print("Position:", position)
+        position = trade_forex(df, 'bollinger')
+        print("Position:", position)
+        position = trade_forex(df, 'macd')
+        print("Position:", position)

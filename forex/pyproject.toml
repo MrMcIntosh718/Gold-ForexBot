@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "forexgoldbot"
+version = "2.0.0"  # Updated to v2.0 for improved code quality
+description = "Forex & Gold trading bot with paper broker and backtester - Enhanced with comprehensive risk management, multiple strategies, and full test coverage"
+requires-python = ">=3.10"
+authors = [
+    {name = "ForexGoldBot Team"}
+]
+readme = "README.md"
+keywords = ["forex", "trading-bot", "backtesting", "paper-trading", "risk-management", "EUR/USD", "XAU/USD"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-v --tb=short"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-cov>=4.0",
+]
